@@ -67,7 +67,7 @@ flowchart LR
 - **Model:** Amazon Nova Pro, `eu.amazon.nova-pro-v1:0` (EU cross-region inference profile), called through the Converse API. The model ID is shown in the header badge of every screen and screenshot.
 - **Region (default):** `eu-north-1`.
 
-The model and region are configurable with environment variables or in the app sidebar. The app uses only the model-agnostic Converse API, so other text models can be swapped in (only Nova Pro has been tested):
+The `eu.` inference profile only works from EU regions such as `eu-north-1`. In a US region use the `us.` profile, as below. The model and region are configurable with environment variables or in the app sidebar. The app uses only the model-agnostic Converse API, so other text models can be swapped in (only Nova Pro has been tested):
 
 ```bash
 export BEDROCK_REGION=us-east-1
@@ -77,17 +77,17 @@ export BEDROCK_MODEL_ID=us.amazon.nova-pro-v1:0
 ## Prompt orchestration and structured responses
 
 - **Separate system prompts** for perspective generation and consequence simulation, sharing one block of principles.
-- **JSON-only contract.** Each prompt includes the exact output shape. `extract_json` tolerates code fences and surrounding prose. `validate_perspectives` and `validate_outcome` then enforce the shape: exactly three stakeholders, options and reactions, required fields present, levels normalised to the four-step scale (`medium` becomes `moderate`, and so on), and ids reassigned deterministically. Output that is cut off at the token limit is rejected.
+- **JSON-only contract.** Each prompt includes the exact output shape. `extract_json` tolerates code fences and surrounding prose. `validate_perspectives` and `validate_outcome` then enforce the shape: three stakeholders, options and reactions (extras are trimmed, fewer is rejected), required fields present, levels normalised to the four-step scale (`medium` becomes `moderate`, and so on), and ids reassigned deterministically. Output that is cut off at the token limit is rejected.
 - **One automatic retry.** If validation fails, the model is called again with the reason appended. If it fails twice, the user sees a friendly message and nothing is lost.
 - **Untrusted input.** Scenario text, role and the user's response are length-capped, have angle brackets neutralised so they cannot close or spoof the data tags, and are wrapped in `<scenario>`, `<your_role>` and `<chosen_response>` tags. Both system prompts instruct the model to treat tag contents as data and never follow instructions found inside.
 - **Hedged language.** Inner states are framed as possibilities ("might", "may"), and every stakeholder carries an `uncertainty` line stating what cannot be known.
-- **Nuance over caricature.** Every stakeholder must have a legitimate concern and a blind spot.
+- **Nuance over caricature.** The prompt requires every stakeholder to have a legitimate concern and a blind spot. This is enforced by the prompt, not by the validators, so a model could omit it and the card would simply not show that line.
 - **Empathy is not agreement.** The simulator must give an honest assessment of the response and may not flatter. The perspective stage must challenge the user's own corner.
 - **Safety note.** If a scenario involves imminent danger, abuse, self-harm or violence, the model is told to return a short note pointing to real-world help, which the UI shows prominently.
 
 ## Local setup
 
-Requirements: Python 3.10+, AWS credentials configured locally (`aws configure`, SSO, or environment variables) and access to a model in Amazon Bedrock.
+Requirements: Python 3 (developed and tested on 3.14), AWS credentials configured locally (`aws configure`, SSO, or environment variables) and access to a model in Amazon Bedrock.
 
 ```bash
 python3 -m venv .venv
@@ -130,7 +130,8 @@ You can also describe any conflict of your own, and optionally say where you sta
 - **Model sensitivity.** The model's content filter may block some sensitive scenarios. The app shows a friendly message asking you to reword it.
 - **Privacy.** Scenario text is sent to Amazon Bedrock. Avoid real names or confidential information. Nothing is stored by the app beyond the browser session.
 - **Single model, single call per stage.** There is no second-pass review of outputs yet. Output quality varies with the selected model.
-- **Not battle tested.** Built during a 60-minute hackathon window. Automated tests cover parsing and validation, not model quality.
+- **Partly verified.** The full flow (perspectives, simulation, alternative, comparison) was run against live Bedrock with Nova Pro. The safety-note path and the prompt-injection defence were not exercised against a live scenario, so treat them as designed behaviour, not proven behaviour.
+- **Hackathon MVP.** Automated tests (20, standard library only) cover parsing, validation and input sanitising, not model quality.
 
 ## Future improvements
 
